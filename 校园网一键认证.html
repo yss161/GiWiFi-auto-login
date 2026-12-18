@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>校园网一键认证</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #f5f7fa;
+      color: #1f2937;
+      text-align: center;
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 600; }
+    .field { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    input {
+      padding: 10px 12px;
+      font-size: 15px;
+      width: 240px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      outline: none;
+    }
+    input:focus { border-color: #1677ff; box-shadow: 0 0 0 3px rgba(22,119,255,.15); }
+    button {
+      padding: 12px 28px;
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+      background: #1677ff;
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(22, 119, 255, .3);
+    }
+    button:hover { background: #0f62d6; }
+    button:active { transform: translateY(1px); }
+    p { margin: 0; color: #6b7280; font-size: 14px; }
+    #hint { color: #d9363e; min-height: 1.6em; }
+  </style>
+</head>
+<body>
+  <h1>校园网认证</h1>
+
+  <div class="field">
+    <input id="host" type="text" placeholder="认证页地址，例如 192.168.1.1" autocomplete="off">
+  </div>
+
+  <button id="open" type="button">打开认证窗口</button>
+  <p id="hint"></p>
+
+  <p>认证成功后会由用户脚本自动关闭这个窗口。</p>
+  <p>地址只保存在本机浏览器里；可右键本文件 → 发送到 → 桌面快捷方式。</p>
+
+  <script>
+    var STORAGE_KEY = 'giwifiPortalEntry';
+    var DEFAULT_PATH = '/gportal/web/login';
+    var WINDOW_NAME = 'giwifi-auth';
+
+    var hostInput = document.getElementById('host');
+    var hint = document.getElementById('hint');
+    var popup = null;
+
+    function buildUrl(entry) {
+      var value = String(entry || '').trim();
+      if (!value) return '';
+      if (/^https?:\/\//i.test(value)) return value;
+      var base = value.replace(/^\/+|\/+$/g, '');
+      return 'http://' + base + DEFAULT_PATH;
+    }
+
+    function openAuthWindow() {
+      var url = buildUrl(hostInput.value);
+      if (!url) {
+        hint.textContent = '请先填写认证页地址，例如 192.168.1.1。';
+        hostInput.focus();
+        return;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_KEY, hostInput.value.trim());
+      } catch (e) {
+        // 隐私模式下无法写入，忽略即可。
+      }
+
+      var width = 520;
+      var height = 780;
+      var left = Math.max(0, Math.round((screen.availWidth - width) / 2));
+      var top = Math.max(0, Math.round((screen.availHeight - height) / 2));
+
+      // 必须用 window.open 打开，脚本才有权限把这个窗口关掉。
+      popup = window.open(
+        url,
+        WINDOW_NAME,
+        'width=' + width + ',height=' + height + ',left=' + left + ',top=' + top +
+        ',menubar=no,toolbar=no,location=yes,status=no,resizable=yes,scrollbars=yes'
+      );
+
+      if (!popup || popup.closed) {
+        hint.textContent = '弹窗被浏览器拦截了，请允许本页面弹出窗口后再点一次。';
+        return;
+      }
+
+      hint.textContent = '';
+      try { popup.focus(); } catch (e) { /* 忽略 */ }
+    }
+
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) hostInput.value = saved;
+    } catch (e) {
+      // 忽略读取失败。
+    }
+
+    document.getElementById('open').addEventListener('click', openAuthWindow);
+
+    hostInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') openAuthWindow();
+    });
+
+    // 已经记过地址就自动打开，省一次点击。
+    window.addEventListener('load', function () {
+      if (hostInput.value.trim()) openAuthWindow();
+      else hostInput.focus();
+    });
+  </script>
+</body>
+</html>
